@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Sandy Shades</title>
+  <meta name="description" content="Puzzle de sable coloré peint sur un fond noir jouable : déplacez vos blocs-cadres sous la ligne médiane pour absorber chaque couleur, noir compris.">
+  <meta name="theme-color" content="#050609">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="splash" role="status" aria-label="Chargement de Sandy Shades">
+    <img src="icons/splash-logo-512.png" alt="" width="512" height="512">
+    <span>Sandy Shades</span>
+  </div>
+  <script>
+    // Diagnostic : toute erreur JS est affichée à l'écran (bandeau rouge).
+    window.SANDY_VERSION = 'v0.14.0';
+    window.hideSandySplash = function () {
+      var splash = document.getElementById('splash');
+      if (splash) splash.classList.add('hidden');
+    };
+    window.addEventListener('error', function (e) {
+      try {
+        window.hideSandySplash();
+        var d = document.getElementById('diag');
+        if (!d) {
+          d = document.createElement('div');
+          d.id = 'diag';
+          (document.body || document.documentElement).appendChild(d);
+        }
+        d.style.display = 'block';
+        d.textContent = 'Erreur : ' + (e.message || '?') +
+          ' — ' + (e.filename || '') + ':' + (e.lineno || '?');
+      } catch (x) { /* rien */ }
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      try {
+        window.hideSandySplash();
+        var d = document.getElementById('diag');
+        if (!d) return;
+        d.style.display = 'block';
+        d.textContent = 'Promesse rejetée : ' + (e.reason && e.reason.message ? e.reason.message : e.reason);
+      } catch (x) { /* rien */ }
+    });
+  </script>
+  <header>
+    <h1>
+      <img class="brand-logo" src="icons/logo-128.png" alt="" width="128" height="128">
+      <span id="level-name">Sandy Shades</span>
+    </h1>
+    <div class="header-actions">
+      <button id="btn-editor" class="header-button" type="button" aria-haspopup="dialog" aria-controls="editor-dialog">✎ Éditeur</button>
+      <button id="btn-levels" class="header-button" type="button" aria-haspopup="dialog" aria-controls="level-dialog">☰ Niveaux</button>
+    </div>
+  </header>
+
+  <dialog id="level-dialog" aria-labelledby="level-dialog-title">
+    <div class="dialog-head">
+      <h2 id="level-dialog-title">Niveaux & historique</h2>
+      <button id="level-dialog-close" type="button" aria-label="Fermer le choix de niveau">×</button>
+    </div>
+    <p class="dialog-help">Cibles heuristiques, pas minimums prouvés. ★★★ ≤ cible · ★★ ≤ +30 % · ★ au-delà.</p>
+    <div id="level-list"></div>
+  </dialog>
+
+  <dialog id="editor-dialog" aria-labelledby="editor-dialog-title">
+    <div class="dialog-head">
+      <h2 id="editor-dialog-title">Éditeur de sable</h2>
+      <button id="editor-close" type="button" aria-label="Fermer l’éditeur">×</button>
+    </div>
+    <div class="editor-body">
+      <label class="editor-name-label" for="editor-name">Nom proposé dans « Mes niveaux »
+        <input id="editor-name" type="text" maxlength="40" value="Niveau personnalisé" autocomplete="off">
+      </label>
+      <div id="editor-canvas-wrap" class="editor-canvas-wrap">
+        <canvas id="editor-canvas" width="600" height="300" aria-label="Surface de sable de 120 par 60 grains. Dessine, déplace ou redimensionne un emoji au doigt ou à la souris." title="Dessine avec la couleur choisie, ou touche une destination en mode Emoji"></canvas>
+      </div>
+      <div id="editor-counts" class="editor-counts">7 200 grains · 1 couleur</div>
+
+      <div class="editor-toolbar">
+        <div id="editor-palette" class="editor-palette" role="group" aria-label="Couleur du pinceau">
+          <button id="editor-color-1" class="editor-color" type="button" style="--swatch:#56cc7a" title="Vert" aria-label="Couleur verte" aria-pressed="true"><span></span></button>
+          <button id="editor-color-2" class="editor-color" type="button" style="--swatch:#eb5757" title="Rouge" aria-label="Couleur rouge" aria-pressed="false"><span></span></button>
+          <button id="editor-color-3" class="editor-color" type="button" style="--swatch:#f5c852" title="Jaune" aria-label="Couleur jaune" aria-pressed="false"><span></span></button>
+          <button id="editor-color-4" class="editor-color" type="button" style="--swatch:#609bff" title="Bleu" aria-label="Couleur bleue" aria-pressed="false"><span></span></button>
+          <button id="editor-color-5" class="editor-color" type="button" style="--swatch:#b57bee" title="Violet" aria-label="Couleur violette" aria-pressed="false"><span></span></button>
+          <button id="editor-color-6" class="editor-color" type="button" style="--swatch:#2a2a34" title="Noir" aria-label="Couleur noire" aria-pressed="false"><span></span></button>
+          <span id="editor-custom-colors" class="editor-custom-colors"></span>
+          <button id="editor-color-add" class="editor-color editor-color-add" type="button" title="Ajouter une couleur avec le sélecteur natif" aria-label="Ajouter une couleur personnalisée"><span></span></button>
+          <input id="editor-color-input" class="native-color-input" type="color" value="#ff8800" tabindex="-1" aria-hidden="true">
+        </div>
+        <div class="editor-brush-field">
+          <label for="editor-brush">Largeur <output id="editor-brush-output" for="editor-brush">4</output> grains</label>
+          <input id="editor-brush" type="range" min="1" max="24" step="1" value="4">
+        </div>
+        <div class="editor-tools" role="group" aria-label="Outil de dessin">
+          <button id="editor-tool-brush" class="active" type="button" aria-pressed="true">Pinceau</button>
+          <button id="editor-tool-geometry" type="button" aria-pressed="false">Forme</button>
+          <button id="editor-tool-emoji" type="button" aria-pressed="false">Emoji</button>
+          <button id="editor-tool-eraser" type="button" aria-pressed="false">Gomme</button>
+        </div>
+      </div>
+
+      <div class="editor-emoji-field">
+        <label for="editor-emoji">Emoji ou courte suite d’emojis</label>
+        <div class="editor-emoji-row">
+          <input id="editor-emoji" type="text" maxlength="16" placeholder="😀" autocomplete="off">
+          <button id="editor-emoji-insert" type="button">Insérer</button>
+        </div>
+        <label for="editor-emoji-size">Taille emoji <output id="editor-emoji-size-output" for="editor-emoji-size">28</output> grains</label>
+        <input id="editor-emoji-size" type="range" min="6" max="60" step="1" value="28" aria-label="Taille du prochain emoji ou de l’emoji sélectionné en grains">
+      </div>
+
+      <label class="editor-check" for="editor-smooth">
+        <input id="editor-smooth" type="checkbox" checked>
+        Lisser les régions lors de la conversion d’image ou d’emoji
+      </label>
+      <p class="dialog-help editor-help">Forme : referme le tracé pour reconnaître un cercle, une ellipse, un rectangle ou un triangle. Après insertion, l’emoji est sélectionné : le curseur change sa taille, un toucher sur le canvas le centre et un glisser le déplace. Le centre reste aux bords, donc une partie peut dépasser. Les couleurs proches partagent une couleur logique et un stock, tout en gardant leurs nuances RVB dans le sable. La gomme peint du noir sans changer la couleur sélectionnée.</p>
+
+      <div class="editor-actions">
+        <button id="editor-undo" type="button" disabled>↶ Annuler</button>
+        <button id="editor-redo" type="button" disabled>↷ Rétablir</button>
+        <button id="editor-new" type="button">Nouveau</button>
+        <button id="editor-import" type="button">Importer une image</button>
+        <input id="editor-file" type="file" accept="image/*" hidden>
+        <button id="editor-play" class="primary" type="button" aria-pressed="false">▶ Enregistrer et jouer</button>
+      </div>
+      <p class="dialog-help editor-help">Un bloc I5 par couleur présente, avec capacité automatique. La cible utilise les réglages par défaut et n’est acceptée que si le rejeu strict termine à zéro grain. Le niveau validé est ajouté à « Mes niveaux » ; le brouillon est sauvegardé localement.</p>
+      <p id="editor-status" class="editor-status" role="status" aria-live="polite"></p>
+    </div>
+  </dialog>
+
+  <main>
+    <div id="board-wrap">
+      <canvas id="board" aria-label="Plateau de jeu. Appui long sur la ligne médiane pour ouvrir la loupe" title="Appui long sur la ligne médiane : loupe ×3"></canvas>
+      <div id="overlay" class="hidden">
+        <div class="overlay-card">
+          <h2 id="overlay-title"></h2>
+          <p id="overlay-text"></p>
+          <div id="overlay-actions"></div>
+        </div>
+      </div>
+      <div id="magnifier" class="hidden" role="dialog" aria-label="Loupe de la ligne médiane">
+        <div id="magnifier-head">
+          <span>Loupe ×3 · ligne médiane</span>
+          <button id="magnifier-close" type="button" aria-label="Fermer la loupe">×</button>
+        </div>
+        <canvas id="magnifier-canvas" width="480" height="360" aria-label="Zone agrandie autour de la ligne médiane"></canvas>
+        <div id="magnifier-help">Reste ouverte après l’appui · glisser sur la ligne pour déplacer · × ou Échap pour fermer</div>
+      </div>
+    </div>
+
+    <div id="hud">
+      <div id="status">
+        <div id="move-status" aria-live="polite"></div>
+        <div id="color-status" aria-label="Couleurs restantes triées par nombre de grains décroissant"></div>
+        <div id="game-status"></div>
+      </div>
+      <div id="controls">
+        <button id="btn-restart" type="button">⟲ Recommencer</button>
+        <button id="btn-clean" type="button" aria-pressed="false">Nettoyer</button>
+        <button id="btn-magnifier" type="button" aria-pressed="false">🔍 Loupe</button>
+      </div>
+
+      <details id="settings-menu">
+        <summary>⚙️ Réglages</summary>
+        <div class="settings-content">
+          <div class="param">
+            <label for="param-span">Facteur d'élan (px de chute / point d'élan)</label>
+            <input type="range" id="param-span" min="2" max="30" step="1" value="8">
+            <output id="out-span">8</output>
+          </div>
+          <div class="param">
+            <label for="param-decay">Vitesse de consommation de l'élan</label>
+            <input type="range" id="param-decay" min="0.25" max="4" step="0.25" value="1">
+            <output id="out-decay">1</output>
+          </div>
+          <div class="param">
+            <label for="param-depth">Hauteur de propagation d'un trou avant ruissellement (lignes)</label>
+            <input type="range" id="param-depth" min="1" max="6" step="1" value="3">
+            <output id="out-depth">3</output>
+          </div>
+          <div class="param">
+            <label for="param-share-limit">Alerte de partage (caractères d’URL, contenu inchangé)</label>
+            <input type="range" id="param-share-limit" min="2000" max="80000" step="1000" value="8000">
+            <output id="out-share-limit" for="param-share-limit">8 000</output>
+          </div>
+          <div class="settings-actions">
+            <button id="btn-share" type="button">🔗 Partager le niveau</button>
+            <button id="version" type="button" title="Cliquer pour rechercher une mise à jour" aria-label="Rechercher une mise à jour"></button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <script src="js/polyominoes.js"></script>
+  <script src="js/palette.js"></script>
+  <script src="js/sand.js"></script>
+  <script src="js/sand-shapes.js"></script>
+  <script src="js/map-codec.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/cleaner.js"></script>
+  <script src="js/silhouette.js"></script>
+  <script src="js/magnifier.js"></script>
+  <script src="js/update.js"></script>
+  <script src="js/score.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/custom-levels.js"></script>
+  <script src="js/emoji.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/editor-ui.js"></script>
+  <script src="js/share.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+          .catch(function (err) { console.warn('SW non enregistré :', err); });
+      });
+    }
+  </script>
+</body>
+</html>
